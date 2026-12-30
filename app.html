@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>DiffPeel · Separate code edits from line endings</title>
+<meta name="description" content="Compare two files locally. See which lines changed only because of CRLF, LF or a missing final newline. Keep your edits in a new copy.">
+<meta property="og:image" content="https://stooooooop.github.io/diffpeel/assets/cover.jpg">
+<link rel="icon" href="data:image/svg+xml;base64,ICON_DATA">
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#281539;--dim:#685c75;--violet:#6225b7;--faint:#f4effa;--line:#ded8e6;--lime:#d6fc48;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body{margin:0;background:#faf9fc;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main,header,footer{max-width:1084px;padding:0 28px;margin:auto}header,nav,.flex,.bar,.tabs,.actions,.pillbox,footer,.key{display:flex;align-items:center}
+header,footer,.bar,.actions{justify-content:space-between;gap:12px}
+header{padding-top:21px;padding-bottom:21px}
+a{color:inherit;text-underline-offset:3px}a:hover{color:var(--violet)}.brand{font-size:26px;letter-spacing:-1.35px;font-weight:840;gap:9px}
+.brand svg{width:37px;height:37px}
+nav{gap:20px;font-size:14px;font-weight:560}nav a{text-decoration:none}
+button,select{border:1px solid var(--line);border-radius:9px;background:white;padding:9px 14px;font:inherit;font-size:14px;font-weight:600;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #a077e4;outline-offset:3px}
+button:hover:not(:disabled),select:hover,.drop.over{border-color:#8f57d8;background:#f6f0ff}
+button:disabled{cursor:default;opacity:.5}#lang{padding:5px 10px;font-size:13px}
+.lead{background:#29133d;color:white;border-radius:19px;overflow:hidden;position:relative;padding:27px 32px 30px;isolation:isolate}
+.lead:after{content:"";position:absolute;top:0;bottom:0;right:0;width:29%;z-index:-2;background:repeating-linear-gradient(0deg,transparent 0 13px,#af7fe46e 13px 14px);mask-image:linear-gradient(90deg,transparent,#000)}
+.ribbon{position:absolute;top:35%;right:-52px;transform:rotate(-22deg);background:var(--lime);font:bold 42px/1.55 var(--mono);letter-spacing:6px;white-space:nowrap;color:#34144d;padding:0 33px 0 12px;border-radius:0 0 0 28px;z-index:-1;box-shadow:0 8px 18px #10001a85}
+.ribbon:before{content:"";position:absolute;left:0;bottom:0;border:14px solid #b096d9;border-left-color:#29133d;border-bottom-color:#29133d;border-radius:0 9px 0 0}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4.3vw,45px);line-height:1.14;letter-spacing:-.045em;margin:0 0 9px;font-weight:740}
+.lead p{color:#e4d7f0;font-size:16px;max-width:76%}.lead b{color:var(--lime);font-weight:600}
+.bar{flex-wrap:wrap;margin:21px 0 15px}.tabs{background:#ebe7f0;padding:4px;gap:3px;border-radius:11px}
+.tabs button{background:none;border-color:transparent;border-radius:8px;padding:6px 15px;color:#5b4e6a;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #26113920}
+select{max-width:100%}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tile{min-width:0;border:1px solid var(--line);border-radius:14px;padding:15px 19px;background:white;text-align:left}
+button.tile{font-weight:400;border:1.5px dashed #9479ae}
+.file{display:flex;align-items:center;gap:12px;line-height:1.6}.file strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.tag{font:700 12px var(--mono);letter-spacing:.05em;color:var(--violet);text-transform:uppercase}
+.meta{font:13px/1.8 var(--mono);margin-top:7px;overflow-wrap:anywhere;color:#584968}.meta b{color:var(--ink)}
+.sizes{color:var(--dim);font:12px var(--mono);margin-left:auto;white-space:nowrap}
+.hint{font-size:14px;color:var(--dim);margin:10px 0 4px}
+.panel{border:1px solid var(--line);border-radius:15px;background:white;margin-top:16px;overflow:hidden;box-shadow:0 4px 18px #31133c04}
+.panel .bar{margin:0;padding:19px 20px 16px;border-bottom:1px solid var(--line)}
+h2{font-size:19px;line-height:1.3;letter-spacing:-.03em}
+.key{gap:9px;flex-wrap:wrap;margin-top:7px;font-size:14px}
+.plus,.minus,.only{border-radius:6px;padding:2px 7px;font:bold 14px var(--mono)}.plus,.add{background:#e2f7ec;color:#086342}.minus,.delete{background:#ffebee;color:#a12046}
+.only,.eol .ends{color:#6225b7;background:#f2ebff}
+.viewer{overflow:auto;max-height:425px;overscroll-behavior:contain}
+.line{display:grid;grid-template-columns:52px 52px 27px minmax(200px,1fr) 127px;min-width:520px;font:14px/2.18 var(--mono)}
+.line>span{text-align:right;padding:0 10px;color:#716579;user-select:none}.line>span+span{border-right:1px solid #37204314}.line>i{text-align:center;font-style:normal;user-select:none}
+.line code{word-break:break-all;white-space:pre-wrap;font:inherit;tab-size:4}
+.ends{text-align:center;font-size:12px;align-self:center;white-space:nowrap;color:inherit;font-weight:500;margin:0 7px;border-radius:4px}
+.head{color:var(--dim);font:12px/2.5 var(--mono);background:#f9f7fb;border-bottom:1px solid #ece8f2;position:sticky;top:0}
+.toolbar{border-top:1px solid var(--line);padding:17px 20px 18px;background:#fbfaff}
+.actions{flex-wrap:wrap}.actions p{flex:1 1 250px;color:#594869;font-size:14px}
+.pillbox{gap:8px;flex-wrap:wrap}
+.primary{background:var(--ink);border-color:var(--ink);color:white}
+.primary:hover:not(:disabled){background:var(--violet);border-color:var(--violet)}
+.none{padding:23px;color:var(--dim);text-align:center}#more{display:block;margin:10px auto}
+#status:not(:empty){padding:14px 16px;background:#fff4de;border-radius:10px;margin-top:14px;color:#6f3b09}
+details{margin-top:18px;color:var(--dim);font-size:14px}summary{font-weight:600;cursor:pointer;color:var(--ink)}
+details p{margin-top:8px}footer{margin-top:24px;padding-bottom:25px;font-size:13px;color:var(--dim);flex-wrap:wrap}
+@media(max-width:900px){.ribbon{font-size:30px;right:-65px}.lead p{max-width:80%}.tile{padding:14px}.sizes{display:none}}
+@media(max-width:730px){main,header,footer{padding-left:14px;padding-right:14px}header{padding-block:13px}.lead{padding:20px}.lead p{max-width:100%;font-size:14px}.lead:after,.ribbon{display:none}.pair{gap:8px}.tile{padding:11px}.file{display:block}.file strong{display:block;font-size:14px}.meta{font-size:12px;line-height:1.6}.bar{margin:14px 0 11px;gap:10px}.panel .bar,.toolbar{padding:14px}.tabs{flex:1}.tabs button{flex:1;padding:6px 8px}select{flex:1 1 190px}.key{font-size:13px;gap:6px}.line{grid-template-columns:32px 32px 18px minmax(100px,1fr) 80px;font-size:12px;min-width:294px}.line>span{padding:0 5px}.ends{font-size:10px;margin:0}.head{font-size:10px}.actions .pillbox{width:100%}.pillbox button{flex:1;white-space:nowrap;font-size:13px;padding:9px 7px}nav{gap:12px;font-size:13px}.brand{font-size:22px}.brand svg{width:32px;height:32px}}
+</style>
+</head>
+<body>
+<header><div class="flex brand"><!--LOGO-->DiffPeel</div><nav><a href="https://github.com/Stooooooop/diffpeel" target="_blank" rel="noreferrer">GitHub ↗</a><button id="lang">简体中文</button></nav></header>
+<main>
+<section class="lead"><h1 id="headline"></h1><p id="intro"></p><div class="ribbon" aria-hidden="true">↵ ↵ ↵ ↵</div></section>
+<div class="bar">
+<div class="tabs"><button id="demo"></button><button id="own"></button></div>
+<select id="examples"></select>
+<div class="pillbox" id="filesTools" hidden><button id="swap"></button><button id="clear"></button></div>
+</div>
+<div class="pair" id="pair"></div>
+<input type="file" id="pick" hidden>
+<p class="hint" id="guide"></p>
+<div role="status" id="status"></div>
+<section class="panel" id="report" hidden>
+<div class="bar">
+<div><h2 id="title"></h2><div class="key" id="counts"></div></div>
+<div class="tabs"><button id="text"></button><button id="eol"></button><button id="all"></button></div>
+</div>
+<div class="viewer" id="viewer" tabindex="0"><div id="rows"></div><button id="more" hidden></button></div>
+<div class="toolbar"><div class="actions"><p id="action"></p><div class="pillbox"><button id="json"></button><button id="save" class="primary"></button></div></div></div>
+</section>
+<details id="help"><summary id="helpTitle"></summary><p id="helpBody"></p><p id="limits"></p></details>
+</main>
+<footer><span id="privacy"></span><a id="offline" href="https://github.com/Stooooooop/diffpeel/releases/latest/download/DiffPeel.html" rel="noreferrer"></a></footer>
+<script>
+/*ENGINE*/
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const query = new URLSearchParams(location.search);
+  let zh = query.get('lang') === 'zh';
+  let example = Object.hasOwn(DiffPeel.examples, query.get('case')) ? query.get('case') : 'edit';
+  let own = false, mode = 'text', result, current, index, filtered = [], limit = 150;
+  let inputs = [null,null], pending = [0,0], errors = ['',''];
+  const t = (en,cn) => zh ? cn : en;
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text !== undefined) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  function set(id, value) { $(id).textContent = value; }
+  function press(id, yes) { $(id).setAttribute('aria-pressed',String(yes)); }
+  function style(m) {
+    return [m.crlf && m.crlf+' CRLF',m.lf && m.lf+' LF',m.cr && m.cr+' CR'].filter(Boolean).join(' · ') || t('No breaks','无换行');
+  }
+  function meta(m) {
+    return [m.encoding + (m.bom ? ' + BOM' : ''),m.final ? t('Final ↵','末尾有换行') : t('No final ↵','末尾无换行')].join('  ·  ');
+  }
+  function render() {
+    document.documentElement.lang = zh ? 'zh-CN' : 'en';
+    set('lang',t('简体中文','English'));
+    set('headline',t('Which lines actually changed?','到底改了哪几行？'));
+    set('intro',t('Separate text edits from line endings. Save a copy in the original format.','区分正文修改和换行变化，按原格式另存一份。'));
+    set('privacy',t('Local comparison · No uploads, analytics or saved history','仅在本机比较 · 不上传、不统计、不保存历史'));
+    set('offline',t('Download offline HTML ↓','下载离线版 HTML ↓'));
+    set('demo',t('Try a sample','试用样例'));
+    set('own',t('Compare my files','比较我的文件'));
+    set('swap',t('Swap sides','交换顺序'));
+    set('clear',t('Clear','清空'));
+    set('text',t('Text edits','正文'));
+    set('eol',t('Endings only','仅换行'));
+    set('all',t('All lines','全部'));
+    set('more',t('Show more lines','查看更多行'));
+    set('json',t('Save report','保存报告'));
+    set('save',t('Save fixed copy ↓','另存修复副本 ↓'));
+    set('helpTitle',t('Which files should I choose? What does the report include?','应该选哪两个文件？报告会保存什么？'));
+    set('helpBody',t('Use a trusted copy from before the edit and the edited file. Copying text through the clipboard may change line endings. Git may store LF in the index but check out CRLF. Check git ls-files --eol -- FILE before deciding. A replacement counts as one deletion and one addition. EOF means no final newline. ⇥ marks tabs, · marks trailing spaces and ␍ marks lone CR. Identical lines can align more than one way. The JSON report excludes file names and content.','选择编辑前的可信副本和编辑后的文件。剪贴板可能转换换行符。Git 索引中可能是 LF，检出后却是 CRLF，先用 git ls-files --eol -- FILE 核实。替换一行记作一删一增。EOF 代表末尾没有换行。⇥、· 和 ␍ 分别标记制表符、行末空格和独立 CR。重复行可能有多种对齐方式。JSON 报告不含文件名和正文。'));
+    set('limits',t('Up to 4 MiB and 50,000 lines per file. UTF-8 or UTF-16 with BOM. Very large edit distances may exceed the comparison limit. The output uses the original BOM, line endings and final newline setting. Inspect any new copy before replacing a file.','每个文件最多 4 MiB、50,000 行。支持 UTF-8 及带 BOM 的 UTF-16。差异过大时会提示缩小范围。副本沿用原文件的 BOM、行尾和末尾换行设置，请检查后再替换。'));
+    $('examples').setAttribute('aria-label',t('Sample files','示例文件'));
+    $('examples').replaceChildren(...[ ['edit',t('One edit · CRLF → LF','单行修改 · CRLF → LF')], ['eof',t('Missing final newline','末尾缺少换行')], ['mixed',t('Mixed endings','混合换行')], ['clean',t('Text edit only','只有正文修改')], ['utf16',t('UTF-16 · Windows','UTF-16 · Windows')] ].map(([v,l])=>new Option(l,v)));
+    $('examples').value = example;
+    // Deep links contain sample and language only. Never persist file names or content.
+    if (location.protocol === 'https:' || location.protocol === 'http:') {
+      const url = new URL(location.href);
+      url.search = '';
+      if (zh) url.searchParams.set('lang','zh');
+      if (example !== 'edit') url.searchParams.set('case',example);
+      history.replaceState(null,'',url);
+    }
+    $('examples').hidden = own;
+    $('filesTools').hidden = !own;
+    press('own',own);
+    press('demo',!own);
+    $('swap').disabled = !inputs.some(Boolean);
+    $('pair').replaceChildren();
+    set('status','');
+    $('report').hidden = true;
+    result = null;
+    current = own ? inputs.map(x=>x?.data) : DiffPeel.examples[example];
+    set('guide',own ? t('Drop one file on each side or click to choose. Up to 4 MiB each.','每侧拖入一个文件，或点击选择。每个文件最多 4 MiB。') : t('Synthetic sample · The original is on the left.','合成示例 · 左侧为原文件。'));
+    for(let i=0;i<2;i++){
+      const box = el(own?'button':'div',undefined,'tile drop');
+      const h = el('div',undefined,'file');
+      const side = i ? t('After','修改后') : t('Before','修改前');
+      const name = own ? inputs[i]?.name || t('Choose file…','选择文件…') : (example === 'edit'||example === 'clean'?'request.js':'notes.txt');
+      h.append(el('span',side,'tag'),el('strong',name));
+      if(current[i]) h.append(el('span',current[i].length+' B','sizes'));
+      const info = el('div',own && !inputs[i] ? (i ? t('Edited file','编辑后的文件') : t('Original file','原始副本')) : '','meta');
+      info.id='meta'+i;
+      box.append(h,info);
+      if(own){
+        box.id='pick'+i;
+        box.onclick=()=>{index=i;$('pick').value='';$('pick').click()};
+        box.ondragover=e=>{e.preventDefault();box.classList.add('over')};
+        box.ondragleave=()=>box.classList.remove('over');
+        box.ondrop=e=>{e.preventDefault();load(i,e.dataTransfer.files)};
+      }
+      $('pair').append(box);
+    }
+    if(own && errors.some(Boolean)) { set('status',errors.filter(Boolean).join(' ')); return; }
+    if(!current[0] || !current[1]) return;
+    try{
+      result=DiffPeel.compare(...current);
+    } catch(e) {
+      set('status',(zh?'无法比较。请检查两侧文件。 ':'')+e.message);
+      return;
+    }
+    const {before,after,added,removed,eolOnly,reason,canRepair,identical} = result;
+    [before,after].forEach((m,i)=>$('meta'+i).append(el('b',style(m)),el('br'),meta(m)));
+    const titles = {
+      ready:t('The file format changed','文件格式发生变化'),
+      mixed:t('Mixed line endings detected','发现混合换行'),
+      cr:t('Lone carriage return detected','发现独立的 CR 字符'),
+      ambiguous:t('Check the file boundaries','请核对文件首尾'),
+      encoding:t('The encoding changed','文件编码发生变化'),
+      unchanged:t('No format repair needed','无需修复格式')
+    };
+    set('title',identical ? t('Byte-for-byte match','文件字节完全相同') : titles[reason]);
+    $('counts').replaceChildren(el('span','+'+added,'plus'),el('span','−'+removed,'minus'),t('text','正文'),el('span',eolOnly+' ↵','only'),t('ending only','仅换行'));
+    const actions={
+      ready:t('Keep the edited text. Restore the original line endings, BOM and final newline setting in a new file.','保留修改后的正文，按原文件的行尾、BOM 和末尾换行设置另存新文件。'),
+      mixed:t('Check All lines. A single conversion could erase intentional differences, so copying is disabled.','请查看全部行。统一转换可能破坏原有的混合换行，已停用修复。'),
+      cr:t('Lone CR is treated as text. Check for legacy line breaks before changing the file.','独立 CR 按正文处理，请先核对旧式换行符。'),
+      encoding:t('Review the encoding change first. Automatic transcoding is disabled.','请先核对编码变化。工具不会自动转码。'),
+      ambiguous:t('There is no unambiguous way to restore the format while preserving every line. Review manually.','无法确定如何在保留所有行的同时恢复格式，请人工核对。'),
+      unchanged:identical ? t('Both files contain the same bytes. No copy is needed.','两个文件字节一致，无需修复。') : t('Review the text changes. No conversion is suggested.','请核对正文改动，无需转换。')
+    };
+    set('action',actions[reason]);
+    if(canRepair){
+      const newline=before.crlf?'CRLF':before.lf?'LF':t('one line','单行');
+      set('action', t('Keep the edited text. New copy • ','保留修改后的正文。副本格式 • ') + newline + ' · ' + meta(before));
+    }
+    $('save').hidden=!canRepair;
+    $('report').hidden=false;
+    mode = added || removed ? 'text' : eolOnly ? 'eol' : 'all';
+    view(mode);
+  }
+  async function load(i,files){
+    const token=++pending[i];
+    inputs[i]=null;
+    errors[i]='';
+    $('report').hidden=true;
+    try{
+      if(files.length!==1) throw Error(t('Choose a single file for each side.','请每侧各选一个文件。'));
+      const file=files[0];
+      if(file.size>4194304) throw Error(t('File exceeds 4 MiB. Choose a smaller file.','文件超过 4 MiB，请选择更小的文件。'));
+      const data=new Uint8Array(await file.arrayBuffer());
+      if(token!==pending[i]) return;
+      inputs[i]={name:file.name,data};
+    } catch(e) {
+      if(token!==pending[i]) return;
+      errors[i]=(i?t('After','修改后'):t('Before','修改前'))+' · '+(e.name==='Error'?e.message:t('Cannot read this file. Choose another.','读取失败，请重新选择。'));
+    }
+    render();
+  }
+  function view(v){
+    mode=v;
+    for(const id of ['text','eol','all']) press(id,v===id);
+    filtered=result.rows.filter(r=>v==='all'||(v==='eol'?r.kind==='eol':r.kind==='add'||r.kind==='delete'));
+    limit=0;
+    const head=el('div',undefined,'line head');
+    head.append(el('span',t('Old','原')),el('span',t('New','新')),el('i'),el('div',t('Line content','正文')),el('div',t('Line ending','行尾'),'ends'));
+    $('rows').replaceChildren(head);
+    if(!filtered.length) $('rows').append(el('p',v==='all'?t('Both files are empty.','两个文件均无正文。'):v==='eol'?t('No aligned lines differ only at the end.','没有仅行尾不同的对齐行。'):t('No text edits. Check the format above.','正文未变，请核对上方格式。'),'none'));
+    more();
+    $('viewer').scrollTop=0;
+  }
+  function more(){
+    const frag=document.createDocumentFragment();
+    for(const r of filtered.slice(limit,limit+150)){
+      const row=el('div',undefined,'line '+r.kind);
+      let end=r.text.length;
+      while(end && r.text[end-1]===' ') end--;
+      const text=r.text.slice(0,end).replaceAll('\r','␍').replaceAll('\t','⇥   ')+'·'.repeat(r.text.length-end);
+      row.append(el('span',r.a??''),el('span',r.b??''),el('i',({add:'+',delete:'−',eol:'↵',equal:''})[r.kind]),el('code',text||' '),el('div',r.kind==='eol'?r.from+' → '+r.to:r.to||r.from,'ends'));
+      frag.append(row);
+    }
+    limit+=150;
+    $('rows').append(frag);
+    $('more').hidden=filtered.length<=limit;
+  }
+  function download(name,data,mime){
+    const a=el('a');
+    a.href=URL.createObjectURL(new Blob([data],{type:mime}));
+    a.download=name;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  $('pick').onchange=()=>load(index,$('pick').files);
+  $('lang').onclick=()=>{zh=!zh;render()};
+  $('demo').onclick=()=>{own=false;render()};
+  $('own').onclick=()=>{own=true;render()};
+  $('examples').onchange=()=>{example=$('examples').value;render()};
+  $('clear').onclick=()=>{pending=pending.map(n=>n+1);inputs=[null,null];errors=['',''];$('pick').value='';render()};
+  $('swap').onclick=()=>{pending=pending.map(n=>n+1);inputs.reverse();errors.reverse();render()};
+  for(const id of ['text','eol','all']) $(id).onclick=()=>view(id);
+  $('more').onclick=more;
+  $('json').onclick=()=>{
+    const {rows,...report}=result;
+    download('DiffPeel.json',JSON.stringify(report,null,2)+'\n','application/json');
+  };
+  $('save').onclick=()=>{
+    if(!result?.canRepair) return;
+    const bytes=DiffPeel.repair(...current);
+    const file=own?inputs[1].name:'sample.txt';
+    download('fixed-'+file.replace(/[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'_'),bytes,'application/octet-stream');
+  };
+  window.addEventListener('dragover',e=>e.preventDefault());
+  window.addEventListener('drop',e=>e.preventDefault());
+  render();
+})();
+</script>
+</body>
+</html>

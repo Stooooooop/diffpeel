@@ -1,0 +1,8 @@
+export async function send(url) {
+  const timeout = 3000;
+  const headers = {};
+  const retries = 2;
+  for (let i = 0; i < retries; i++) {
+    await request(url, { timeout, headers });
+  }
+}
